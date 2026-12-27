@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SALES MAPPING — Penyimpan Lokasi Agen & Warung</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --frozen: #0284c7;
+      --beras: #d97706;
+      --telor: #eab308;
+      --sayur: #16a34a;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    header {
+      background: linear-gradient(135deg, #0284c7, #0f172a);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(0,0,0,.12);
+    }
+    header h1 { margin: 0; font-size: 1.05rem; letter-spacing: .3px; }
+    header small { opacity: .85; font-size: .78rem; }
+    .container { max-width: 960px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.04);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: .92rem;
+      background: #fff;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button.danger { background: #ef4444; color: #fff; }
+    button.success { background: #16a34a; color: #fff; }
+    #map { height: 320px; width: 100%; border-radius: 12px; border: 1px solid var(--border); z-index: 1; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #334155;
+      cursor: pointer;
+    }
+    .chip.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .list { display: grid; gap: 10px; }
+    .item {
+      border: 1px solid var(--border);
+      border-left-width: 6px;
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+      display: grid;
+      gap: 6px;
+    }
+    .item-head { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: .74rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .meta { font-size: .8rem; color: var(--muted); }
+    .photo-preview { max-width: 120px; max-height: 120px; border-radius: 8px; object-fit: cover; margin-top: 6px; display: none; }
+    .item-photo { width: 88px; height: 88px; border-radius: 8px; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SALES MAPPING</h1>
+    <small>Simpan lokasi Frozen Food, Agen Beras, Agen Telor & Warung Sayur (GPS + Offline Cache)</small>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <form id="locForm">
+        <div class="grid-2">
+          <div>
+            <label for="nama">Nama Tempat / Toko</label>
+            <input id="nama" required placeholder="Contoh: Agen Beras Pak Haji" />
+          </div>
+          <div>
+            <label for="kategori">Kategori</label>
+            <select id="kategori" required>
+              <option value="Frozen food">Frozen food</option>
+              <option value="Agen Beras">Agen Beras</option>
+              <option value="Agen telor">Agen telor</option>
+              <option value="Warung sayur">Warung sayur</option>
+            </select>
+          </div>
+          <div>
+            <label for="hp">No. WA / Kontak</label>
+            <input id="hp" placeholder="08xxxxxxxxxx" />
+          </div>
+          <div>
+            <label for="foto">Foto Lokasi (Opsional)</label>
+            <input id="foto" type="file" accept="image/*" capture="environment" />
+            <img id="fotoPreview" class="photo-preview" alt="Preview foto" />
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label for="catatan">Catatan Kunjungan / Stok</label>
+          <textarea id="catatan" placeholder="Contoh: Buka jam 06.00, butuh stok mingguan..."></textarea>
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <label for="lat">Latitude</label>
+            <input id="lat" type="number" step="any" required placeholder="-6.200000" />
+          </div>
+          <div>
+            <label for="lng">Longitude</label>
+            <input id="lng" type="number" step="any" required placeholder="106.816666" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="button" id="btnGPS" class="secondary">Ambil GPS Saya</button>
+          <button type="submit" class="success">Simpan Lokasi</button>
+          <button type="button" id="btnReset" class="secondary">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong>Peta Lokasi (Klik peta untuk pilih titik)</strong>
+        <span id="countInfo" class="meta">0 lokasi</span>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <div class="card">
+      <div class="chips" id="filterChips">
+        <button class="chip active" data-cat="ALL">Semua</button>
+        <button class="chip" data-cat="Frozen food">Frozen food</button>
+        <button class="chip" data-cat="Agen Beras">Agen Beras</button>
+        <button class="chip" data-cat="Agen telor">Agen telor</button>
+        <button class="chip" data-cat="Warung sayur">Warung sayur</button>
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <input id="search" placeholder="Cari nama, kontak, atau catatan..." style="flex:1; min-width:180px;" />
+        <button type="button" id="btnCSV" class="secondary">Export CSV</button>
+        <button type="button" id="btnJSON" class="secondary">Backup JSON</button>
+        <label class="secondary" style="padding:10px 14px; border-radius:10px; cursor:pointer; margin:0; font-size:.88rem;">
+          Restore JSON <input id="importJSON" type="file" accept="application/json" style="display:none;" />
+        </label>
+      </div>
+
+      <div id="list" class="list"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STORAGE_KEY = 'sales_mapping_locations_v1';
+    const COLORS = {
+      'Frozen food': '#0284c7',
+      'Agen Beras': '#d97706',
+      'Agen telor': '#eab308',
+      'Warung sayur': '#16a34a'
+    };
+
+    let locations = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let activeFilter = 'ALL';
+    let currentPhotoData = '';
+
+    const map = L.map('map').setView([-6.2, 106.816666], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+    let pickMarker = null;
+
+    function saveStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(locations));
+    }
+
+    function setCoords(lat, lng) {
+      document.getElementById('lat').value = Number(lat).toFixed(6);
+      document.getElementById('lng').value = Number(lng).toFixed(6);
+      if (pickMarker) map.removeLayer(pickMarker);
+      pickMarker = L.circleMarker([lat, lng], { radius: 8, color: '#0f172a', fillColor: '#38bdf8', fillOpacity: 0.9 }).addTo(map);
+      map.setView([lat, lng], Math.max(map.getZoom(), 15));
+    }
+
+    map.on('click', (e) => setCoords(e.latlng.lat, e.latlng.lng));
+
+    document.getElementById('btnGPS').addEventListener('click', () => {
+      if (!navigator.geolocation) return alert('GPS tidak didukung browser ini.');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setCoords(pos.coords.latitude, pos.coords.longitude),
+        (err) => alert('Gagal ambil GPS: ' + err.message),
+        { enableHighAccuracy: true }
+      );
+    });
+
+    document.getElementById('foto').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) { currentPhotoData = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentPhotoData = reader.result;
+        const img = document.getElementById('fotoPreview');
+        img.src = currentPhotoData;
+        img.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function isDuplicate(nama, lat, lng) {
+      return locations.some((item) => {
+        const sameName = item.nama.trim().toLowerCase() === nama.trim().toLowerCase();
+        const dist = Math.hypot(item.lat - lat, item.lng - lng);
+        return sameName || dist < 0.00025; // ~25 meter
+      });
+    }
+
+    document.getElementById('locForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nama = document.getElementById('nama').value.trim();
+      const kategori = document.getElementById('kategori').value;
+      const hp = document.getElementById('hp').value.trim();
+      const catatan = document.getElementById('catatan').value.trim();
+      const lat = parseFloat(document.getElementById('lat').value);
+      const lng = parseFloat(document.getElementById('lng').value);
+
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return alert('Koordinat belum valid.');
+      if (isDuplicate(nama, lat, lng) && !confirm('Terdeteksi nama atau titik berdekatan (<25m). Tetap simpan?')) return;
+
+      locations.unshift({
+        id: Date.now().toString(),
+        nama, kategori, hp, catatan, lat, lng,
+        foto: currentPhotoData,
+        createdAt: new Date().toLocaleString('id-ID')
+      });
+
+      saveStorage();
+      render();
+      resetForm();
+    });
+
+    function resetForm() {
+      document.getElementById('locForm').reset();
+      currentPhotoData = '';
+      const img = document.getElementById('fotoPreview');
+      img.src = '';
+      img.style.display = 'none';
+    }
+
+    document.getElementById('btnReset').addEventListener('click', resetForm);
+
+    document.getElementById('filterChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.cat;
+      render();
+    });
+
+    document.getElementById('search').addEventListener('input', render);
+
+    function deleteLocation(id) {
+      if (!confirm('Hapus lokasi ini?')) return;
+      locations = locations.filter((item) => item.id !== id);
+      saveStorage();
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const filtered = locations.filter((item) => {
+        const matchCat = activeFilter === 'ALL' || item.kategori === activeFilter;
+        const matchQ = !q || [item.nama, item.kategori, item.hp, item.catatan].join(' ').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('countInfo').textContent = `${filtered.length} dari ${locations.length} lokasi`;
+
+      markersLayer.clearLayers();
+      const bounds = [];
+
+      filtered.forEach((item) => {
+        const color = COLORS[item.kategori] || '#0ea5e9';
+        const marker = L.circleMarker([item.lat, item.lng], {
+          radius: 10,
+          color: '#fff',
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.95
+        }).bindPopup(`<strong>${item.nama}</strong><br/>${item.kategori}<br/><small>${item.catatan || ''}</small>`);
+        marker.addTo(markersLayer);
+        bounds.push([item.lat, item.lng]);
+      });
+
+      if (bounds.length && !pickMarker) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+      }
+
+      const listEl = document.getElementById('list');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="meta">Belum ada lokasi tersimpan untuk filter ini.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item) => {
+        const color = COLORS[item.kategori] || '#0ea5e9';
+        const mapsUrl = `https://www.google.com/maps?q=${item.lat},${item.lng}`;
+        const waUrl = item.hp ? `https://wa.me/${item.hp.replace(/^0/, '62').replace(/\D/g, '')}` : '';
+        return `
+          <div class="item" style="border-left-color:${color}">
+            <div class="item-head">
+              <div>
+                <span class="badge" style="background:${color}">${item.kategori}</span>
+                <div style="font-weight:700; margin-top:4px;">${item.nama}</div>
+                <div class="meta">${item.lat.toFixed(6)}, ${item.lng.toFixed(6)} • ${item.createdAt}</div>
+              </div>
+              ${item.foto ? `<img class="item-photo" src="${item.foto}" alt="${item.nama}" />` : ''}
+            </div>
+            ${item.hp ? `<div class="meta">WA: ${item.hp}</div>` : ''}
+            ${item.catatan ? `<div style="font-size:.88rem;">${item.catatan}</div>` : ''}
+            <div class="row" style="margin-top:4px;">
+              <button type="button" class="secondary" onclick="map.setView([${item.lat}, ${item.lng}], 16)">Lihat di Peta</button>
+              <a href="${mapsUrl}" target="_blank" rel="noopener"><button type="button">Buka Maps</button></a>
+              ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener"><button type="button" class="success">Chat WA</button></a>` : ''}
+              <button type="button" class="danger" onclick="deleteLocation('${item.id}')">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btnCSV').addEventListener('click', () => {
+      const headers = ['Nama', 'Kategori', 'HP', 'Catatan', 'Lat', 'Lng', 'Waktu'];
+      const rows = locations.map((i) => [i.nama, i.kategori, i.hp, i.catatan, i.lat, i.lng, i.createdAt]
+        .map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sales-mapping.csv';
+      a.click();
+    });
+
+    document.getElementById('btnJSON').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(locations, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sales-mapping-backup.json';
+      a.click();
+    });
+
+    document.getElementById('importJSON').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data)) throw new Error('Format tidak valid');
+          locations = data;
+          saveStorage();
+          render();
+          alert('Restore JSON berhasil.');
+        } catch {
+          alert('File JSON tidak valid.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    render();
+  </script>
+</body>
+</html>
